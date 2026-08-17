@@ -100,7 +100,7 @@ class CoordinateMissionController(Node):
         ])
 
         self.declare_parameter('drone_namespace', 'simple_drone')
-        self.declare_parameter('cruise_alt',  3.0)
+        self.declare_parameter('cruise_alt',  6.0)
         self.declare_parameter('stop_radius', 0.25)
         self.declare_parameter('land_sonar',  0.5)
         self.declare_parameter('sonar_topic', '/simple_drone/sonar')
@@ -125,6 +125,7 @@ class CoordinateMissionController(Node):
         self.descent_dropping = False
         self.drone_state = LANDED_MODEL   # from /simple_drone/state topic
         self.takeoff_sent_t = None
+        self.returning = False
 
         # publishers
         self.cmd_pub     = self.create_publisher(Twist,  f'/{ns}/cmd_vel',  10)
@@ -159,6 +160,7 @@ class CoordinateMissionController(Node):
         if self.state != IDLE:
             return
         self._start_timer.cancel()
+        self.home_x, self.home_y = self.px, self.py
         self.get_logger().info('═══ MISSION START — sending takeoff ═══')
 
         # ensure velocity mode (posctrl = False)
@@ -250,10 +252,58 @@ class CoordinateMissionController(Node):
         # ==========================================================
 
         # YOUR CODE HERE
+        
+        speedmin=0.15
+        speedmax=2.0
+        gain=0.5
+        outererr = 0.3
+        innererr = 0.1
 
-    # ── GOTO: fly at cruise altitude, stop 0.25 m short ──────────────
+        err = self.cruise_alt - self.pz
+        if err < outererr:
+            self._stop()
+            if err < innererr:
+                self._go(GOTO)
+            return
+        else:
+            climb_speed = max(speedmin, min(speedmax, gain*err))
+            t = Twist()
+            t.linear.z = climb_speed 
+            self.cmd_pub.publish(t)
+            
+                             # ── GOTO: fly at cruise altitude, stop 0.25 m short ──────────────
 
     def _do_goto(self):
+        # ==========================================================
+        # TODO 2 — Steer toward the AeroPin target
+        #
+        # Drive the drone horizontally toward (target_x, target_y)
+        # at cruise altitude, and transition to DESCEND once close
+        dx = self.target_x - self.px
+        dy = self.target_y - self.py
+        dist = math.sqrt(dx**2 + dy**2)
+
+        if dist < self.stop_radius:
+            self._stop()
+            self.descent_dropping = False
+            self._go(DESCEND)
+            return
+
+        desired_yaw = math.atan2(dy, dx)
+        yaw_error = math.atan2(math.sin(desired_yaw - self.yaw), math.cos(desired_yaw - self.yaw))
+
+        maxlinear = 3.0
+        maxturn = 1.0
+        minz, maxz = -0.5, 0.5
+
+        t = Twist()
+        t.angular.z = max(-maxturn, min(maxturn, 0.5 * yaw_error))
+        t.linear.x  = min(maxlinear, 0.5 * (dist - self.stop_radius))
+        t.linear.z  = max(minz, min(maxz, 0.3 * (self.cruise_alt - self.pz)))
+        self.cmd_pub.publish(t)
+        # ── GOTO: fly at cruise altitude, stop 0.25 m short ──────────────
+
+
         # ==========================================================
         # TODO 2 — Steer toward the AeroPin target
         #
@@ -292,17 +342,16 @@ class CoordinateMissionController(Node):
 
         # YOUR CODE HERE
 
-    # ── DESCEND: hover to kill momentum, then land command + monitor pz ──
+    # first the drone will hover to kill momentum, then land command + monitor pz
     #
     # The plugin clamps thrust to >= 0 (force[2] = 0 if negative).
-    # Sending any negative linear.z just means zero thrust — gravity takes over.
+    # Sending any negative linear.z just means zero thrust, so  gravity takes over.
     # But the drone has upward momentum from CLIMB so it drifts up first.
     #
     # Fix:
     #   Phase 1 (BLEED): send linear.z = 0 (hover) until vertical velocity
     #                    is near zero — bleeds the upward momentum.
     #   Phase 2 (DROP):  publish /land (cuts thrust to 80% for 1s then 0)
-    #                    and watch pz via odom. Once pz < 0.3m → done.
 
     def _do_descend(self):
         self.get_logger().info(
@@ -310,7 +359,7 @@ class CoordinateMissionController(Node):
             throttle_duration_sec=0.5)
 
         # sonar trusted only below 1m (above that reads walls)
-        if self.pz <= 1.0 and self.sonar <= self.land_sonar:
+        if self.pz <= 4.0 and self.sonar <= self.land_sonar:
             self.get_logger().info(f'sonar={self.sonar:.3f} m → LAND')
             self._stop(); self._go(LAND); return
 
@@ -328,21 +377,40 @@ class CoordinateMissionController(Node):
 
 
     # ── LAND ─────────────────────────────────────────────────────────
-
     def _do_land(self):
         self._stop()
         if self.land_t is None:
             self.get_logger().info('🛬  LAND')
             self.land_pub.publish(Empty())
             self.land_t = time.time()
-            # auto-call /payload/drop after 2 s (gives drone time to settle)
-            self.create_timer(2.0, self._auto_drop)
+            if not self.returning:
+                self._drop_timer = self.create_timer(2.0, self._auto_drop)
             return
-        if time.time() - self.land_t >= 7.0:
-            self.get_logger().info('═══ MISSION COMPLETE ═══')
+        if self.returning and time.time() - self.land_t >= 2.0:
+            self.get_logger().info('═══ MISSION COMPLETE — returned to base ═══')
             self._go(IDLE)
+            rclpy.shutdown()
 
     def _auto_drop(self):
+        self._drop_timer.cancel()
+        if self.drop_cli.service_is_ready():
+            self.get_logger().info('📦  Triggering payload drop')
+            future = self.drop_cli.call_async(EmptySrv.Request())
+            self.carrying = False
+            future.add_done_callback(self._on_drop_done)
+        else:
+            self.get_logger().warn(
+                '/payload/drop service not available — is payload_manager running?')
+
+    def _on_drop_done(self, future):
+        self.get_logger().info('📦  Drop confirmed — returning to base')
+        self.returning = True
+        self.target_x, self.target_y = self.home_x, self.home_y
+        self.land_t = None
+        self.takeoff_pub.publish(Empty())
+        self.takeoff_sent_t = time.time()
+        self._go(TAKEOFF)
+
         # ==========================================================
         # TODO 3 — Trigger the payload drop
         #
@@ -365,7 +433,7 @@ class CoordinateMissionController(Node):
         # ==========================================================
 
         # YOUR CODE HERE
-
+    
     # ── helpers ───────────────────────────────────────────────────────
 
     def _stop(self):
@@ -383,14 +451,18 @@ def main(args=None):
     print(f'  Starting ROS2 node — target=({tx:.4f}, {ty:.4f}) m')
     rclpy.init(args=args)
     node = CoordinateMissionController(tx, ty)
+    print('>>> ABOUT TO SPIN')
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
-        pass
+        print('>>> KEYBOARD INTERRUPT')
+    except Exception as e:
+        print(f'>>> EXCEPTION: {e!r}')
+        import traceback
+        traceback.print_exc()
     finally:
+        print('>>> SPIN RETURNED / FINALLY BLOCK')
         node.destroy_node()
-        rclpy.shutdown()
-
-
-if __name__ == '__main__':
-    main()
+        if rclpy.ok():
+            rclpy.shutdown()
+    print('>>> MAIN FUNCTION ENDING')

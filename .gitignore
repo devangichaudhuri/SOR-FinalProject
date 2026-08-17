@@ -1,0 +1,10 @@
+build/
+install/
+log/
+src/build/
+src/install/
+src/log/
+*.swp
+mission_log.txt
+__pycache__/
+*.pyc

@@ -37,7 +37,9 @@ class PI:
         # ==========================================================
 
         # YOUR CODE HERE
-
+        self.integral += error*dt
+        output = self.kp*error + self.ki*self.integral
+        return max(self.min_out, min(self.max_out, output)
 
 class PID:
     def __init__(self, kp, ki, kd, min_out, max_out):
@@ -80,3 +82,9 @@ class PID:
         # ==========================================================
 
         # YOUR CODE HERE
+        derivative = (error-self.last_error)/dt
+        self.last_error = error
+        self.integral += error*dt
+        output = self.kp*error + self.ki*self.integral + self.kd*derivative
+        return max(self.min_out, min(self.max_out, output)
+

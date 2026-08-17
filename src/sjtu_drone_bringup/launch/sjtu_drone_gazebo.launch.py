@@ -140,6 +140,7 @@ def generate_launch_description():
                     + '@sensor_msgs/msg/NavSatFix[gz.msgs.NavSat',
                     _gz_sensor_topic('sonar', 'scan')
                     + '@sensor_msgs/msg/Range[gz.msgs.LaserScan',
+                    f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
                 ],
                 remappings=[
                     (_gz_sensor_topic('sensor_imu', 'imu'),           f'{model_ns}/imu'),

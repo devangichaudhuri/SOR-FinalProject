@@ -113,6 +113,16 @@ def encode(x: float, y: float) -> str:
 
     # YOUR CODE HERE
 
+    for i in range (0, LEVELS):
+        xstep = (xmax-xmin)/4.0
+        ystep = (ymax-ymin)/4.0
+        col = min(int((x - xmin) / xstep), 3)
+        row = min(int((y-ymin)/ystep),3)
+        xmin += col * xstep;  xmax = xmin + xstep
+        ymin += row * ystep;  ymax = ymin + ystep
+        code.append(CHARS[col * 4 + row])
+
+
     s = ''.join(code)
     return f"{s[0:3]}-{s[3:6]}-{s[6:8]}"
 
@@ -192,6 +202,19 @@ def decode(code: str) -> tuple:
     # ==========================================================
 
     # YOUR CODE HERE
+
+    for ch in clean:
+        idx = CHARS.index(ch)
+        col = idx // 4
+        row = idx % 4
+    
+        xstep = (xmax - xmin) / 4.0
+        ystep = (ymax - ymin) / 4.0
+        xmin += col * xstep
+        xmax = xmin + xstep
+        ymin += row * ystep
+        ymax = ymin + ystep
+
 
     return (xmin + xmax) / 2.0, (ymin + ymax) / 2.0
 

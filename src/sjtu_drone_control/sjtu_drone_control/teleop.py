@@ -110,7 +110,43 @@ class TeleopNode(Node):
             #   • self.takeoff_publisher, self.land_publisher
             # ==========================================================
 
+
             # YOUR CODE HERE
+            if key.lower() == 'q':
+                self.linear_velocity = min(self.linear_velocity + self.linear_increment, self.max_linear_velocity)
+                self.angular_velocity = min(self.angular_velocity + self.angular_increment, self.max_angular_velocity)
+            elif key.lower() == 'e':
+                self.linear_velocity = max(self.linear_velocity - self.linear_increment, -self.max_linear_velocity)
+                self.angular_velocity = max(self.angular_velocity - self.angular_increment, -self.max_angular_velocity)
+            
+            elif key.lower() == 'w':
+                self.publish_cmd_vel(linear_vec=Vector3(x=self.linear_velocity))
+            elif key.lower() == 'x':
+                self.publish_cmd_vel(linear_vec=Vector3(x=-self.linear_velocity))
+
+            elif key.lower() == 's':
+                self.publish_cmd_vel()
+
+            elif key == 'a':
+                self.publish_cmd_vel(linear_vec=Vector3(y=-self.linear_velocity))
+            elif key == 'd':
+                self.publish_cmd_vel(linear_vec=Vector3(y=self.linear_velocity))
+
+            elif key == 'A':
+                self.publish_cmd_vel(angular_vec=Vector3(z=-self.angular_velocity))
+            elif key == 'D':
+                self.publish_cmd_vel(angular_vec=Vector3(z=self.angular_velocity))
+
+            elif key.lower() == 'r':
+                self.publish_cmd_vel(angular_vec=Vector3(z=self.linear_velocity))
+            elif key.lower() == 'f':
+                self.publish_cmd_vel(angular_vec=Vector3(z=-self.linear_velocity))
+            
+            elif key.lower() == 't':
+                self.takeoff_publisher.publish(Empty())
+            elif key.lower() == 'l':
+                self.publish_cmd_vel()
+                self.land_publisher.publish(Empty())
 
     def get_key(self) -> str:
         """

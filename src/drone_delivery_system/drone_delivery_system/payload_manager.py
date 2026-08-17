@@ -91,12 +91,12 @@ class PayloadManager(Node):
 
         if self.spawn_cli.service_is_ready():
             req = SpawnEntity.Request()
-            req.xml  = _DROPPED_CUBE_SDF
-            req.name = 'dropped_cube'
-            req.initial_pose.position.x = cx
-            req.initial_pose.position.y = cy
-            req.initial_pose.position.z = cz
-            req.initial_pose.orientation.w = 1.0
+            req.entity_factory.sdf  = _DROPPED_CUBE_SDF
+            req.entity_factory.name = 'dropped_cube'
+            req.entity_factory.pose.position.x = cx
+            req.entity_factory.pose.position.y = cy
+            req.entity_factory.pose.position.z = cz
+            req.entity_factory.pose.orientation.w = 1.0
             self.spawn_cli.call_async(req)
         else:
             self.get_logger().warn('SpawnEntity not ready — is Gazebo running?')

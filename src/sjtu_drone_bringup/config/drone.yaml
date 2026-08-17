@@ -47,7 +47,7 @@ velocityXYLimit: 2
 # /simple_drone/gt_pose for z-axis overshoot or drift.
 # ==========================================================
 
-velocityZProportionalGain: # TODO - YOUR VALUE HERE
+velocityZProportionalGain: 5.0 # TODO - YOUR VALUE HERE
 # Integral gain for vertical velocity PID controller. Set to zero, indicating no error integration over time.
 velocityZIntegralGain: 0.0
 velocityZDifferentialGain: 1.0 # TODO - YOUR VALUE HERE
@@ -96,7 +96,7 @@ positionZLimit: -1
 # payload mass.
 # ==========================================================
 
-maxForce: #TODO 2 — YOUR VALUE HERE
+maxForce: 31.0 #TODO 2 — YOUR VALUE HERE
 
 # Parameter for adding small random noise to drone's motion. Set to zero, indicating no small noise addition.
 motionSmallNoise: 0.00

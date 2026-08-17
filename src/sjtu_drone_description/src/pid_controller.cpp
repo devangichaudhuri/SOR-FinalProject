@@ -76,6 +76,11 @@ double PIDController::update(double new_input, double x, double dx, double dt)
 
   // YOUR CODE HERE
 
+  p = input - x;
+  d = dinput - dx;
+  i+= p*dt;
+  output = gain_p * p + gain_i * i + gain_d * d;
+
   return output;
 }
 

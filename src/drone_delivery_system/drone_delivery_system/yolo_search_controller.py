@@ -226,7 +226,29 @@ class ObjectSearchController(Node):
         # ==========================================================
 
         # YOUR CODE HERE
+        step = 1.0  # meters per grid step ? pick a reasonable value
+        directions = [(step, 0), (0, step), (-step, 0), (0, -step)]
 
+        waypoints = []
+        x, y = 0.0, 0.0
+        dir_idx = 0
+        leg_length = 1        # how many steps in the current leg
+        legs_completed_at_this_length = 0
+
+        while True:
+            dx, dy = directions[dir_idx]
+            for _ in range(leg_length):
+                x += dx
+                y += dy
+                if abs(x) > self.search_r or abs(y) > self.search_r:
+                    return waypoints
+                waypoints.append((x, y))
+
+            dir_idx = (dir_idx + 1) % 4
+            legs_completed_at_this_length += 1
+            if legs_completed_at_this_length == 2:
+                leg_length += 1
+                legs_completed_at_this_length = 0
     # ── Sensor callbacks ─────────────────────────────────────────────
 
     def _odom_cb(self, msg):
@@ -345,7 +367,20 @@ class ObjectSearchController(Node):
             # ==========================================================
 
             # YOUR CODE HERE
-            pass
+            if self.pz < 0.5:
+                return None, None
+            else:
+                norm_x = (cx / BOTTOM_IMG_W) - 0.5
+                norm_y = (cy / BOTTOM_IMG_H) - 0.5
+                fov_v = BOTTOM_FOV_H * (BOTTOM_IMG_H / BOTTOM_IMG_W)
+
+                offset_x = self.pz * math.tan(norm_x * BOTTOM_FOV_H)
+                offset_y = self.pz * math.tan(norm_y * fov_v)
+
+                world_x = self.px + offset_x * cos_y - offset_y * sin_y
+                world_y = self.py + offset_x * sin_y + offset_y * cos_y
+
+                return world_x, world_y
 
         elif cam == 'front':
             # ==========================================================
@@ -386,7 +421,21 @@ class ObjectSearchController(Node):
             # ==========================================================
 
             # YOUR CODE HERE
-            pass
+            if bh < 15:
+                return None, None
+            else:
+                fov_v = FRONT_FOV_H * (FRONT_IMG_H / FRONT_IMG_W)
+                focal = FRONT_IMG_H / (2 * math.tan(fov_v / 2))
+                assumed_h = 1.0
+                dist = (assumed_h * focal)/bh
+                dist = min(15.0, dist)
+                norm_x = (cx / FRONT_IMG_W) - 0.5
+                bearing = norm_x * FRONT_FOV_H
+                body_x = FRONT_CAM_X + dist * math.cos(bearing)
+                body_y = dist * math.sin(bearing)
+                world_x = self.px + body_x * cos_y - body_y * sin_y
+                world_y = self.py + body_x * sin_y + body_y * cos_y
+                return world_x, world_y
 
         return None, None
 

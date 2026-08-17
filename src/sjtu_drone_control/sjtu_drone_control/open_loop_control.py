@@ -156,6 +156,56 @@ class DroneController(DroneObject):
         # ==========================================================
 
         # YOUR CODE HERE
+        
+        elif self.task_state == TaskState.MOVE_FORWARD:
+            if self.task in [Task.SQUARE, Task.TRIANGLE]:
+        # elapsed < straight_duration? keep going straight
+                if current_time - self.start_time < self.straight_duration:
+                    self.go_straight()
+                else:
+                    self.current_side+=1
+                    if self.task == Task.SQUARE:
+                        self.change_state(TaskState.TURN_LEFT)
+                    else:
+                        self.change_state(TaskState.TURN_RIGHT)
+                        self.start_time=current_time
+        # else: increment current_side, switch to TURN_LEFT or TURN_RIGHT, reset start_time
+            else:
+                if current_time - self.start_time < self.straight_duration:
+                    if self.task == Task.FORWARD:
+                        self.go_in_direction(forward=True)
+                    elif self.task == Task.BACKWARD:
+                        self.go_in_direction(backward=True)
+                    elif self.task == Task.LEFT:
+                        self.go_in_direction(left=True)
+                    elif self.task == Task.RIGHT:
+                        self.go_in_direction(right=True)
+                    elif self.task == Task.UP:
+                        self.go_in_direction(up=True)
+                    elif self.task == Task.DOWN:
+                        self.go_in_direction(down=True)
+                else:
+                    self.change_state(TaskState.LAND)
+                # elapsed < straight_duration? call go_in_direction(...)
+        # else: switch to LAND
+
+        elif self.task_state in [TaskState.TURN_LEFT, TaskState.TURN_RIGHT]:
+            if self.task == Task.SQUARE:
+                turn_duration = self.turn_duration
+                total_sides = 4
+            else:
+                turn_duration = (2 * pi / 3 / self.max_yaw) * 1e9
+                total_sides = 3
+
+            if current_time - self.start_time < turn_duration:
+                self.go_turn(left=(self.task_state == TaskState.TURN_LEFT))
+            else:
+                if self.current_side < total_sides:
+                    self.change_state(TaskState.MOVE_FORWARD)
+                    self.start_time = current_time
+                else:
+                    self.change_state(TaskState.LAND)
+    
 
         if self.task_state == TaskState.LAND:
             self.land()
