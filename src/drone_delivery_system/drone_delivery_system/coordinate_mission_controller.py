@@ -100,7 +100,7 @@ class CoordinateMissionController(Node):
         ])
 
         self.declare_parameter('drone_namespace', 'simple_drone')
-        self.declare_parameter('cruise_alt',  6.0)
+        self.declare_parameter('cruise_alt',  3.0)
         self.declare_parameter('stop_radius', 0.25)
         self.declare_parameter('land_sonar',  0.5)
         self.declare_parameter('sonar_topic', '/simple_drone/sonar')

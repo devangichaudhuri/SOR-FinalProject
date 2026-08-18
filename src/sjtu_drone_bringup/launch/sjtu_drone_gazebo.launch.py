@@ -52,7 +52,7 @@ def generate_launch_description():
 
     world_file_default = os.path.join(
         get_package_share_directory('sjtu_drone_description'),
-        'worlds', 'rubicon.sdf'
+        'worlds', 'home.sdf'
     )
 
     world = DeclareLaunchArgument(
